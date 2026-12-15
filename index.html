@@ -2,9 +2,12 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<title>ZBM Dagtaken</title>
+<title>Dagtaken</title>
 <meta name="claude:search" content="Gedeelde to-do lijst voor dagelijkse werkzaamheden in een schone IKEA-stijl, blauw en wit. Elke dag van de week heeft dezelfde taken, verdeeld over ochtend, middag en avond. Taken en subtaken zijn voor iedereen afvinkbaar, met kleuren en opmerkingen per subtaak. Lijkt op een checklist of werkrooster.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#0058A3">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&display=swap">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -71,7 +74,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:40px}
 </style>
 </head>
 <body>
-<header><h1>ZBM dagtaken</h1></header>
+<header><h1>Dagtaken</h1></header>
 <main>
 <div class="week"><button class="pill" id="prev">← Vorige</button><b id="wk"></b><button class="pill" id="next">Volgende →</button></div>
 <div class="days" id="days"></div>
