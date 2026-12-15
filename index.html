@@ -63,6 +63,9 @@ h2.shift span{font-size:13px;font-weight:700;background:var(--yellow);color:#111
 .photo{text-align:center;margin-top:40px}
 .primary{background:var(--yellow);color:#111;border:0;border-radius:999px;padding:14px 28px;font-weight:700;font-size:16px}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:40px}
+#live{font-size:12px;color:var(--muted);margin-bottom:6px}
+#live b{display:inline-block;width:9px;height:9px;border-radius:50%;background:#bbb;margin-right:6px;vertical-align:baseline}
+#live.on b{background:#0A8A4A}
 #st{font-size:12px;color:var(--muted);min-height:16px;margin-bottom:4px}
 @media (max-width:480px){.day .d{display:none}main{padding:18px 14px 48px}}
 </style>
@@ -73,6 +76,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:40px}
 <div class="week"><button class="pill" id="prev">← Vorige</button><b id="wk"></b><button class="pill" id="next">Volgende →</button></div>
 <div class="days" id="days"></div>
 <div class="line"></div>
+<div id="live"></div>
 <div id="st"></div>
 <div id="list"></div>
 <div class="photo"><button class="primary" id="shot">Maak foto voor overdracht</button></div>
@@ -155,12 +159,21 @@ function status(m){document.getElementById("st").textContent=m}
 function subscribe(){
  if(unsub){unsub();unsub=null}cache={};render();
  if(!db)return;
- unsub=db.collection("weeks/"+iso(weekStart)+"/items").onSnapshot(function(snap){
+ setLive(false);
+ unsub=db.collection("weeks/"+iso(weekStart)+"/items").onSnapshot({includeMetadataChanges:true},function(snap){
   var next={};snap.docs.forEach(function(d){var v=d.data()||{};next[d.id]={done:v.done||{},notes:v.notes||{}}});
   cache=next;
+  setLive(!snap.metadata.fromCache);
   if(document.activeElement&&document.activeElement.tagName==="TEXTAREA"){pendingRender=true}else render();
- },function(){status("Gedeelde gegevens laden mislukt.")});
+ },function(e){setLive(false);status("Live verbinding mislukt"+(e&&e.code?" ("+e.code+")":"")+".")});
 }
+function setLive(on){var l=document.getElementById("live");l.className=on?"on":"";l.innerHTML="<b></b>"+(on?"Live verbonden":"Verbinding maken…")}
+// nieuwe dag of terug in de app: automatisch bijwerken
+document.addEventListener("visibilitychange",function(){
+ if(document.visibilityState!=="visible"||!db)return;
+ var n=new Date();
+ if(iso(n)!==iso(todayD)){todayD=n;weekStart=monday(n);selDay=(n.getDay()+6)%7;subscribe()}
+});
 function go(n){weekStart=addDays(weekStart,n*7);subscribe()}
 document.getElementById("prev").onclick=function(){go(-1)};
 document.getElementById("next").onclick=function(){go(1)};
@@ -216,7 +229,7 @@ var firebaseConfig={apiKey:"AIzaSyAjo41ZICqIp1L2ng19U_OqL8s7BjgbdEw",authDomain:
 // =====================================================================
 (function(){
  if(false){status("Nog niet gekoppeld: vul de Firebase-gegevens in het bestand in.");return}
- try{firebase.initializeApp(firebaseConfig);db=firebase.firestore();subscribe()}
+ try{firebase.initializeApp(firebaseConfig);db=firebase.firestore();try{db.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){}subscribe()}
  catch(e){status("Verbinden met de database mislukt.")}
 })();
 </script>
