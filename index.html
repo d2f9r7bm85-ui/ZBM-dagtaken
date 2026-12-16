@@ -69,12 +69,25 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:40px}
 #live{font-size:12px;color:var(--muted);margin-bottom:6px}
 #live b{display:inline-block;width:9px;height:9px;border-radius:50%;background:#bbb;margin-right:6px;vertical-align:baseline}
 #live.on b{background:#0A8A4A}
+body.locked main{display:none}
+#wall{display:none}
+body.locked #wall{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 140px);padding:24px 20px}
+.wallbox{width:100%;max-width:380px;text-align:center}
+.wallbox input{text-align:center;letter-spacing:.2em}
+.wallbox{background:var(--soft);border-radius:4px;border-top:6px solid var(--yellow);padding:28px 24px}
+.wallbox h2{margin:0 0 6px;font-size:22px}
+.wallbox p{margin:0 0 16px;color:var(--muted);font-size:14px}
+.wallbox input{width:100%;font:inherit;font-size:18px;padding:12px;border:2px solid var(--text);border-radius:4px;background:var(--bg);color:var(--text);margin-bottom:14px}
+#werr{color:#E00751;font-weight:700;font-size:14px;min-height:20px;margin-top:10px}
 #st{font-size:12px;color:var(--muted);min-height:16px;margin-bottom:4px}
 @media (max-width:480px){.day .d{display:none}main{padding:18px 14px 48px}}
 </style>
 </head>
-<body>
+<body class="locked">
 <header><h1>ZBM dagtaken</h1></header>
+<div id="wall"><div class="wallbox"><h2>ZBM dagtaken</h2><p>Vul de toegangscode in om verder te gaan.</p>
+<input id="code" type="password" inputmode="numeric" autocomplete="off" placeholder="Toegangscode" aria-label="Toegangscode">
+<button class="primary" id="go">Openen</button><div id="werr"></div></div></div>
 <main>
 <div class="week"><button class="pill" id="prev">← Vorige</button><b id="wk"></b><button class="pill" id="next">Volgende →</button></div>
 <div class="days" id="days"></div>
@@ -230,11 +243,23 @@ render();
 // ====== VUL HIER JE EIGEN FIREBASE-GEGEVENS IN (zie stappenplan) ======
 var firebaseConfig={apiKey:"AIzaSyAjo41ZICqIp1L2ng19U_OqL8s7BjgbdEw",authDomain:"zbm-todo.firebaseapp.com",projectId:"zbm-todo",appId:"1:108679405502:web:2bb0c4e22af1be53a7a3ef"};
 // =====================================================================
-(function(){
+function connect(){
  if(false){status("Nog niet gekoppeld: vul de Firebase-gegevens in het bestand in.");return}
  try{firebase.initializeApp(firebaseConfig);db=firebase.firestore();try{db.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){}subscribe()}
  catch(e){status("Verbinden met de database mislukt.")}
-})();
+}
+var HASH="6b3c238ebcf1f3c07cf0e556faa82c6b8fe96840ff4b6b7e9962a2d855843a0b";
+async function sha(t){var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")}
+function unlock(){document.body.classList.remove("locked");connect()}
+async function tryCode(){
+ var v=document.getElementById("code").value.trim(),e=document.getElementById("werr");
+ try{if(await sha(v)===HASH){try{localStorage.setItem("zbm_ok",HASH)}catch(x){}e.textContent="";unlock()}else{e.textContent="Onjuiste code. Probeer het opnieuw.";document.getElementById("code").value=""}}
+ catch(x){e.textContent="Inloggen lukt niet in deze browser."}
+}
+document.getElementById("go").onclick=tryCode;
+document.getElementById("code").addEventListener("keydown",function(ev){if(ev.key==="Enter")tryCode()});
+var saved=null;try{saved=localStorage.getItem("zbm_ok")}catch(x){}
+if(saved===HASH)unlock();
 </script>
 </body>
 </html>
