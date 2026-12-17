@@ -60,6 +60,7 @@ main{max-width:720px;margin:0 auto;padding:24px 20px 56px}
 .note small{color:var(--muted);font-size:12px}
 .cm{margin:8px 0 0 34px;padding:8px 10px;background:var(--bg);border-radius:4px;font-size:14px}
 .ct{white-space:pre-wrap;word-break:break-word}
+.cmeta b{font-weight:700;color:var(--text)}
 .cmeta{display:flex;gap:12px;align-items:center;font-size:11px;color:var(--muted);margin-top:2px}
 .lnk{background:none;border:0;padding:0;font-size:11px;color:var(--muted);text-decoration:underline}
 .lnk.bad{color:#E00751;font-weight:700}
@@ -79,14 +80,16 @@ body.locked #wall{display:flex;align-items:center;justify-content:center;min-hei
 .wallbox{width:100%;max-width:380px;text-align:center;background:var(--soft);border-radius:4px;border-top:6px solid var(--yellow);padding:28px 24px}
 .wallbox h2{margin:0 0 6px;font-size:22px}
 .wallbox p{margin:0 0 16px;color:var(--muted);font-size:14px}
-.wallbox input{width:100%;text-align:center;letter-spacing:.2em;font:inherit;font-size:18px;padding:12px;border:2px solid var(--text);border-radius:4px;background:var(--bg);color:var(--text);margin-bottom:14px}
+.wallbox input{width:100%;text-align:center;font:inherit;font-size:18px;padding:12px;border:2px solid var(--text);border-radius:4px;background:var(--bg);color:var(--text);margin-bottom:14px}
+#who{font-size:12px;color:var(--muted);margin:10px 0 0}
 #werr{color:#E00751;font-weight:700;font-size:14px;min-height:20px;margin-top:10px}
 @media (max-width:480px){.day .d{display:none}main{padding:18px 14px 48px}}
 </style>
 </head>
 <body class="locked">
 <header><h1>ZBM dagtaken</h1></header>
-<div id="wall"><div class="wallbox"><h2>ZBM dagtaken</h2><p>Vul de toegangscode in om verder te gaan.</p>
+<div id="wall"><div class="wallbox"><h2>ZBM dagtaken</h2><p>Vul je naam en de toegangscode in om verder te gaan.</p>
+<input id="naam" type="text" autocomplete="name" maxlength="40" placeholder="Je naam" aria-label="Je naam">
 <input id="code" type="password" inputmode="numeric" autocomplete="off" placeholder="Toegangscode" aria-label="Toegangscode">
 <button class="primary" id="go">Openen</button><div id="werr"></div></div></div>
 <main>
@@ -97,7 +100,7 @@ body.locked #wall{display:flex;align-items:center;justify-content:center;min-hei
 <div id="st"></div>
 <div id="list"></div>
 <div class="photo"><button class="primary" id="shot">Maak foto voor overdracht</button></div>
-<footer><button class="pill" id="today">Naar vandaag</button><p>De taken staan vast. Iedereen kan afvinken en opmerkingen plaatsen.</p></footer>
+<footer><button class="pill" id="today">Naar vandaag</button> <button class="pill" id="out">Uitloggen</button><p id="who"></p><p>De taken staan vast. Iedereen kan afvinken en opmerkingen plaatsen.</p></footer>
 </main>
 <script>
 var C={geel:"#FFDA1A"};
@@ -133,12 +136,12 @@ var todayD=new Date(),weekStart=monday(todayD),selDay=(todayD.getDay()+6)%7;
 var cache={},db=null,unsub=null,queue={},pendingRender=false,openNotes={},openInfo={};
 function key(date,tid){return date+"_"+tid}
 function dateOf(i){return iso(addDays(weekStart,i))}
-var wasComplete={},userAct=false,confirmDel={},drafts={};
+var NAME="",wasComplete={},userAct=false,confirmDel={},drafts={};
 function rec(date,tid){return cache[key(date,tid)]||{done:{},notes:{}}}
 function fmt(ts){var d=new Date(ts);return d.getDate()+" "+MN[d.getMonth()]+" "+pad(d.getHours())+":"+pad(d.getMinutes())}
 function commentsOf(r,i){var m=r.notes[i];if(!m)return[];if(typeof m==="string")return[{id:"x",t:m,at:0}];
- return Object.keys(m).map(function(id){var c=m[id]||{};return{id:id,t:String(c.t||""),at:c.at||0}}).filter(function(c){return c.t}).sort(function(a,b){return a.at-b.at})}
-function noteTexts(r,i){return commentsOf(r,i).map(function(c){return c.t+(c.at?"  ("+fmt(c.at)+")":"")})}
+ return Object.keys(m).map(function(id){var c=m[id]||{};return{id:id,t:String(c.t||""),at:c.at||0,by:String(c.by||"")}}).filter(function(c){return c.t}).sort(function(a,b){return a.at-b.at})}
+function noteTexts(r,i){return commentsOf(r,i).map(function(c){return c.t+(c.at||c.by?"  ("+(c.by?c.by+(c.at?" · ":""):"")+(c.at?fmt(c.at):"")+")":"")})}
 function doneCount(date,t){var r=rec(date,t.id);if(!t.s.length)return r.done[0]?1:0;return t.s.filter(function(_,i){return r.done[i]}).length}
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function FV(){return firebase.firestore.FieldValue.delete()}
@@ -157,8 +160,8 @@ function setDone(date,t,idxs,val){
 }
 function addNote(date,t,i,text){
  var id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),at=Date.now(),c=mut(date,t.id);
- var m=(c.notes[i]&&typeof c.notes[i]==="object")?Object.assign({},c.notes[i]):{};m[id]={t:text,at:at};c.notes[i]=m;
- var p={notes:{}};p.notes[i]={};p.notes[i][id]={t:text,at:at};send(date,t.id,p);
+ var m=(c.notes[i]&&typeof c.notes[i]==="object")?Object.assign({},c.notes[i]):{};m[id]={t:text,at:at,by:NAME};c.notes[i]=m;
+ var p={notes:{}};p.notes[i]={};p.notes[i][id]={t:text,at:at,by:NAME};send(date,t.id,p);
 }
 function delNote(date,t,i,id){
  var c=mut(date,t.id),m=(c.notes[i]&&typeof c.notes[i]==="object")?Object.assign({},c.notes[i]):{};delete m[id];c.notes[i]=m;
@@ -182,7 +185,7 @@ function noteUI(host,date,t,i,nk){
  var r=rec(date,t.id),list=commentsOf(r,i);
  list.forEach(function(c){
   var d=el("div","cm");d.appendChild(el("div","ct",c.t));
-  var meta=el("div","cmeta");meta.appendChild(el("span","",c.at?fmt(c.at):""));
+  var meta=el("div","cmeta");if(c.by)meta.appendChild(el("b","",c.by));meta.appendChild(el("span","",c.at?fmt(c.at):""));
   var ck=nk+"_"+c.id;
   if(confirmDel[ck]){
    meta.appendChild(el("span","","Verwijderen?"));
@@ -315,16 +318,20 @@ function connect(){
 // ---------- toegangscode ----------
 var HASH="6b3c238ebcf1f3c07cf0e556faa82c6b8fe96840ff4b6b7e9962a2d855843a0b";
 async function sha(t){var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")}
-function unlock(){document.body.classList.remove("locked");connect()}
+function unlock(){document.body.classList.remove("locked");document.getElementById("who").textContent="Ingelogd als "+NAME;connect()}
 async function tryCode(){
- var v=document.getElementById("code").value.trim(),e=document.getElementById("werr");
- try{if(await sha(v)===HASH){try{localStorage.setItem("zbm_ok",HASH)}catch(x){}e.textContent="";unlock()}else{e.textContent="Onjuiste code. Probeer het opnieuw.";document.getElementById("code").value=""}}
+ var v=document.getElementById("code").value.trim(),e=document.getElementById("werr"),nm=document.getElementById("naam").value.trim().replace(/\s+/g," ");
+ if(!nm){e.textContent="Vul eerst je naam in.";return}
+ try{if(await sha(v)===HASH){NAME=nm;try{localStorage.setItem("zbm_ok",HASH);localStorage.setItem("zbm_name",nm)}catch(x){}e.textContent="";unlock()}else{e.textContent="Onjuiste code. Probeer het opnieuw.";document.getElementById("code").value=""}}
  catch(x){e.textContent="Inloggen lukt niet in deze browser."}
 }
 document.getElementById("go").onclick=tryCode;
 document.getElementById("code").addEventListener("keydown",function(ev){if(ev.key==="Enter")tryCode()});
-var saved=null;try{saved=localStorage.getItem("zbm_ok")}catch(x){}
-if(saved===HASH)unlock();
+var saved=null,sname="";try{saved=localStorage.getItem("zbm_ok");sname=localStorage.getItem("zbm_name")||""}catch(x){}
+document.getElementById("naam").value=sname;
+document.getElementById("out").onclick=function(){try{localStorage.removeItem("zbm_ok")}catch(x){}location.reload()};
+document.getElementById("naam").addEventListener("keydown",function(ev){if(ev.key==="Enter")document.getElementById("code").focus()});
+if(saved===HASH&&sname){NAME=sname;unlock()}
 </script>
 </body>
 </html>
